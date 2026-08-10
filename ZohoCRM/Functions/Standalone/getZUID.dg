@@ -1,0 +1,6 @@
+string standalone.getZUID(Int recordID)
+{
+userDetails = zoho.crm.getRecordById("users",recordID);
+zuid = userDetails.getJSON("users").get(0).get("zuid");
+return zuid;
+}
