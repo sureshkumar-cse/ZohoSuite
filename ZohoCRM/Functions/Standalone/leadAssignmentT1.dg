@@ -1,0 +1,47 @@
+void automation.lead_AR1(Int leadCheckId)
+{
+lcDetails = zoho.crm.getRecordById("Lead_Checks",leadCheckId);
+countryCode = lcDetails.getJSON("Country_Code");
+createdTime = lcDetails.getJSON("Created_Time");
+createdTimeStr = createdTime.toString().replaceFirst("T"," ").subString(0,19);
+createdTime = createdTimeStr.toTime("yyyy-MM-dd HH:mm:ss");
+// info createdTime;
+timeAsNumber = createdTime.toString("HHmm").toNumber();
+// info timeAsNumber;
+sRep1 = 475257000186030651;
+sRep2 = 475257002034632120;
+gVarId = 475257002190623234;
+if(timeAsNumber >= 100 && timeAsNumber <= 630 && (countryCode == "US" || countryCode == "United States" || countryCode == "CA" || countryCode == "Canada"))
+{
+	counterStr = zoho.crm.getOrgVariable("lead_AR1_Counter");
+	counter = if(counterStr == null || counterStr == "",0,counterStr.toLong());
+	position = counter % 4;
+	if(position < 3)
+	{
+		// 	info "Lead assigned to Muskan";
+		zoho.crm.updateRecord("Lead_Checks",leadCheckId,{"Owner":sRep1});
+	}
+	else
+	{
+		// 	info "Lead assigned to Kanika";
+		zoho.crm.updateRecord("Lead_Checks",leadCheckId,{"Owner":sRep2});
+	}
+	nextVal = (counter + 1) % 4;
+	varMap = Map();
+	varMap.put("id",gVarId);
+	varMap.put("value",nextVal.toString());
+	body = Map();
+	body.put("variables",{varMap});
+	invokeurl
+	[
+		url :"https://www.zohoapis.in/crm/v8/settings/variables"
+		type :PUT
+		parameters:body.toString()
+		connection:"crm"
+	]
+}
+else
+{
+	zoho.crm.updateRecord("Lead_Checks",leadCheckId,{"Owner":sRep1});
+}
+}

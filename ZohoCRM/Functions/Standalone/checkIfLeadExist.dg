@@ -1,0 +1,86 @@
+string standalone.checkIfLeadExist(Int newLeadID)
+{
+nLeadDetails = zoho.crm.getRecordById("New_Leads",newLeadID);
+nLeadOwner = nLeadDetails.getJSON("Owner").get("id");
+nLeadCreateTime = nLeadDetails.getJSON("Created_Time");
+targetOfCampaign = nLeadDetails.getJSON("Target_of_Campaign");
+phone = ifNull(nLeadDetails.getJSON("Phone"),"").trim();
+mobile = ifNull(nLeadDetails.getJSON("Mobile"),"").trim();
+email = ifNull(nLeadDetails.getJSON("Email"),"").trim();
+cases = List();
+if(phone != "")
+{
+	cases.add("(Phone:equals:" + phone + ")");
+}
+if(mobile != "")
+{
+	cases.add("(Mobile:equals:" + mobile + ")");
+}
+if(email != "")
+{
+	cases.add("(Email:equals:" + email + ")");
+}
+searchCriteria = "";
+for each  case in cases
+{
+	if(searchCriteria == "")
+	{
+		searchCriteria = case;
+	}
+	else
+	{
+		searchCriteria = searchCriteria + " or " + case;
+	}
+}
+leadResult = Map();
+if(searchCriteria != "")
+{
+	result = zoho.crm.searchRecords("Leads",searchCriteria);
+	// 	info result;
+	if(!result.isEmpty())
+	{
+		for each  lead in result
+		{
+			leadID = lead.getJSON("id");
+			leadOwner = lead.getJSON("Owner").get("id");
+			leadStatus = lead.getJSON("Lead_Status");
+		}
+		// 	Reassign the original lead if the lead marked as Lead Lost
+		if((targetOfCampaign == "Specific Leads for CU" || targetOfCampaign == "Specific Leads for GDGU") && leadStatus == "Lead Lost")
+		{
+			zoho.crm.updateRecord("Leads",leadID,{"Owner":nLeadOwner,"Lead_Status":"Fresh Lead Level 1"});
+			leadOwner = nLeadOwner;
+		}
+		// Update the Duplicate Lead Status
+		masterLeadMap = Map();
+		masterLeadMap.put("id",leadID);
+		zoho.crm.updateRecord("New_Leads",newLeadID,{"Lead_Status":"Duplicate","Master_Lead":masterLeadMap});
+		// 	Update Re-Inquiry Time field in Lead record
+		zoho.crm.updateRecord("Leads",leadID,{"Re_Inquiry_Time":nLeadCreateTime});
+		// Create a Call Activity on Master Lead
+		callData = Map();
+		callData.put("$se_module","Leads");
+		callData.put("What_Id",leadID);
+		callData.put("Subject","Re-inquired Lead");
+		callData.put("Call_Purpose","Fresh Lead");
+		callData.put("Call_Start_Time",zoho.currenttime.addMinutes(15).toString("yyyy-MM-dd'T'HH:mm:ss+05:30"));
+		callData.put("Call_Type","Outbound");
+		callData.put("Owner",leadOwner);
+		zoho.crm.createRecord("Calls",callData,{"trigger":{"workflow"}});
+		// 	Return the result
+		leadResult.put("leadID",leadID);
+		leadResult.put("Status","Lead Found");
+		return leadResult;
+	}
+	else
+	{
+		leadResult.put("Status","No Lead Found");
+		return leadResult;
+	}
+}
+else
+{
+	leadResult.put("Status","Phone, Mobile, and Email fields are empty");
+	return leadResult;
+}
+}
